@@ -639,23 +639,8 @@ const bootstrapDesktopMirror = async (reset: boolean) => {
   let firstPage = true;
   let snapshotCursor = 0;
   let syncIdentity = "";
-  let compactBootstrap = false;
   do {
-    let page;
-    try {
-      page = await api.syncBootstrap(
-        compactBootstrap
-          ? { afterId, limit: 200, tableRecords: true }
-          : { afterId, limit: 200 },
-      );
-    } catch (error) {
-      if (!compactBootstrap && error instanceof ApiRequestError && error.code === "table_upgrade_required") {
-        compactBootstrap = true;
-        page = await api.syncBootstrap({ afterId, limit: 200, tableRecords: true });
-      } else {
-        throw error;
-      }
-    }
+    const page = await api.syncBootstrap({ afterId, limit: 200 });
     if (firstPage) {
       snapshotCursor = page.snapshotCursor;
       syncIdentity = page.syncIdentity ?? "";

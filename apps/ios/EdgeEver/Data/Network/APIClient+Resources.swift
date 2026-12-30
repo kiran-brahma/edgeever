@@ -4,13 +4,12 @@ import UniformTypeIdentifiers
 extension APIClient {
     // MARK: - Resources
 
-    func uploadMemoResource(memoId: String, filename: String, mimeType: String, data: Data, sourceModifiedAt: Date? = nil) async throws -> Resource {
+    func uploadMemoResource(memoId: String, filename: String, mimeType: String, data: Data) async throws -> Resource {
         try await uploadMemoResourceParts(
             memoId: memoId,
             filename: filename,
             mimeType: mimeType,
             byteSize: data.count,
-            sourceModifiedAt: sourceModifiedAt,
             readPart: { range in data.subdata(in: range) }
         )
     }
@@ -18,7 +17,7 @@ extension APIClient {
     /// Upload a file without retaining the complete attachment in process memory.
     /// The file handle reads only the server-advertised multipart chunk for each request.
     func uploadMemoResource(memoId: String, filename: String, mimeType: String, fileURL: URL) async throws -> Resource {
-        let values = try fileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .contentModificationDateKey])
+        let values = try fileURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
         guard values.isRegularFile == true, let byteSize = values.fileSize, byteSize > 0 else {
             throw APIError(status: 0, code: nil, message: "Attachment file is unavailable")
         }
@@ -29,7 +28,6 @@ extension APIClient {
             filename: filename,
             mimeType: mimeType,
             byteSize: byteSize,
-            sourceModifiedAt: values.contentModificationDate,
             readPart: { range in
                 try handle.seek(toOffset: UInt64(range.lowerBound))
                 let data = try handle.read(upToCount: range.count) ?? Data()
@@ -46,14 +44,12 @@ extension APIClient {
         filename: String,
         mimeType: String,
         byteSize: Int,
-        sourceModifiedAt: Date? = nil,
         readPart: (Range<Int>) throws -> Data
     ) async throws -> Resource {
         struct StartBody: Encodable {
             var filename: String
             var mimeType: String
             var byteSize: Int
-            var sourceModifiedAt: String?
         }
         struct Upload: Decodable {
             var id: String
@@ -62,13 +58,10 @@ extension APIClient {
         }
         struct StartResponse: Decodable { var upload: Upload }
 
-        let isoSourceModifiedAt = sourceModifiedAt.map {
-            $0.formatted(.iso8601)
-        }
         let started: StartResponse = try await request(
             path: "/api/v1/memos/\(memoId)/resource-uploads",
             method: "POST",
-            body: StartBody(filename: filename, mimeType: mimeType, byteSize: byteSize, sourceModifiedAt: isoSourceModifiedAt)
+            body: StartBody(filename: filename, mimeType: mimeType, byteSize: byteSize)
         )
 
         do {

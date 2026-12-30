@@ -29,39 +29,6 @@ struct LocalSearchPlan: Sendable, Equatable {
 enum LocalSearchQueryPlanner {
     static let haystackSQL = "lower(COALESCE(NULLIF(title, ''), '无标题笔记') || ' ' || content_text || ' ' || tags_text)"
 
-    static func titleMatchTierClause(
-        rawQuery: String,
-        plan: LocalSearchPlan,
-        relaxed: Bool
-    ) -> (sql: String, args: [String])? {
-        let qLower = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !qLower.isEmpty else { return nil }
-        let titleExpr = "trim(lower(COALESCE(title, '')))"
-        var branches = [
-            "WHEN \(titleExpr) = ? THEN 4",
-            "WHEN instr(\(titleExpr), ?) = 1 THEN 3",
-            "WHEN instr(\(titleExpr), ?) > 0 THEN 2",
-        ]
-        var args = [qLower, qLower, qLower]
-        if relaxed {
-            let source = plan.coverageTerms.isEmpty ? plan.strictTokens : plan.coverageTerms
-            let partialTerms = source.filter { !$0.isEmpty && $0 != qLower }
-            if !partialTerms.isEmpty {
-                let expr = partialTerms.map { _ in "instr(\(titleExpr), ?) > 0" }.joined(separator: " OR ")
-                branches.append("WHEN (\(expr)) THEN 1")
-                args.append(contentsOf: partialTerms)
-            }
-        } else if plan.strictTokens.count > 1 || (plan.strictTokens.count == 1 && plan.strictTokens[0] != qLower) {
-            let tokens = plan.strictTokens.filter { !$0.isEmpty }
-            if !tokens.isEmpty {
-                let expr = tokens.map { _ in "instr(\(titleExpr), ?) > 0" }.joined(separator: " AND ")
-                branches.append("WHEN (\(expr)) THEN 1")
-                args.append(contentsOf: tokens)
-            }
-        }
-        return ("(CASE \(branches.joined(separator: " ")) ELSE 0 END)", args)
-    }
-
     private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x3040...0x309F, 0x30A0...0x30FF, 0x3400...0x4DBF,
@@ -374,7 +341,6 @@ final class LocalMirrorRepository: @unchecked Sendable {
             func runQuery(
                 searchWhere: String?,
                 searchArgs: [String],
-                titleTier: (sql: String, args: [String])?,
                 coverageTerms: [String]?
             ) throws -> LocalMemoListResult {
                 var conditions = baseConditions
@@ -385,21 +351,15 @@ final class LocalMirrorRepository: @unchecked Sendable {
                 }
                 let whereSQL = conditions.joined(separator: " AND ")
 
-                var orderParts: [String] = []
+                var orderSQL = orderBy
                 var orderArgs: [any DatabaseValueConvertible] = []
                 if let terms = coverageTerms, !terms.isEmpty {
                     let coverageExpr = terms
                         .map { _ in "CASE WHEN instr(\(LocalSearchQueryPlanner.haystackSQL), ?) > 0 THEN 1 ELSE 0 END" }
                         .joined(separator: " + ")
-                    orderParts.append("(\(coverageExpr)) DESC")
+                    orderSQL = "(\(coverageExpr)) DESC, \(orderBy)"
                     orderArgs.append(contentsOf: terms)
                 }
-                if let titleTier {
-                    orderParts.append("\(titleTier.sql) DESC")
-                    orderArgs.append(contentsOf: titleTier.args)
-                }
-                orderParts.append(orderBy)
-                let orderSQL = orderParts.joined(separator: ", ")
 
                 if !tag.isEmpty {
                     let rows = try Row.fetchAll(
@@ -435,20 +395,14 @@ final class LocalMirrorRepository: @unchecked Sendable {
                 return LocalMemoListResult(memos: memos, totalCount: count, nextOffset: next < count ? next : nil)
             }
 
-            guard let rawQuery = params.q, let plan = LocalSearchQueryPlanner.buildPlan(rawQuery: rawQuery) else {
-                return try runQuery(searchWhere: nil, searchArgs: [], titleTier: nil, coverageTerms: nil)
+            guard let plan = params.q.flatMap(LocalSearchQueryPlanner.buildPlan(rawQuery:)) else {
+                return try runQuery(searchWhere: nil, searchArgs: [], coverageTerms: nil)
             }
 
             let strictWhere = plan.strictTokens
                 .map { _ in "instr(\(LocalSearchQueryPlanner.haystackSQL), ?) > 0" }
                 .joined(separator: " AND ")
-            let strictTier = LocalSearchQueryPlanner.titleMatchTierClause(rawQuery: rawQuery, plan: plan, relaxed: false)
-            let strictResult = try runQuery(
-                searchWhere: strictWhere,
-                searchArgs: plan.strictTokens,
-                titleTier: strictTier,
-                coverageTerms: nil
-            )
+            let strictResult = try runQuery(searchWhere: strictWhere, searchArgs: plan.strictTokens, coverageTerms: nil)
             if strictResult.totalCount > 0 || plan.relaxedGroups.isEmpty {
                 return strictResult
             }
@@ -461,13 +415,7 @@ final class LocalMirrorRepository: @unchecked Sendable {
                 }
                 return parts.count == 1 ? parts[0] : "(\(parts.joined(separator: " AND ")))"
             }.joined(separator: " OR ")
-            let relaxedTier = LocalSearchQueryPlanner.titleMatchTierClause(rawQuery: rawQuery, plan: plan, relaxed: true)
-            return try runQuery(
-                searchWhere: relaxedWhere,
-                searchArgs: relaxedArgs,
-                titleTier: relaxedTier,
-                coverageTerms: plan.coverageTerms
-            )
+            return try runQuery(searchWhere: relaxedWhere, searchArgs: relaxedArgs, coverageTerms: plan.coverageTerms)
         }
     }
 

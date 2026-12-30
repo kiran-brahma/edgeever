@@ -1,5 +1,4 @@
 import {
-  buildSqliteTitleMatchTierClause,
   createExcerpt,
   DEFAULT_MEMO_TITLE,
   docToText,
@@ -45,8 +44,6 @@ export type MemoSummaryRow = {
   updated_at: string;
   deleted_at: string | null;
   revision: number;
-  match_tier?: number;
-  search_rank?: number;
 };
 
 type MemoListSortMode = "updated-desc" | "updated-asc" | "created-desc" | "created-asc" | "title-asc" | "title-desc";
@@ -62,8 +59,6 @@ type MemoListCursor = {
   title?: string;
   titleKey?: string;
   relaxed?: boolean;
-  matchTier?: number;
-  searchRank?: number;
 };
 
 export type ListMemosInput = {
@@ -170,11 +165,7 @@ const encodeMemoListCursor = (
     else cursor.title = (memo.title || DEFAULT_MEMO_TITLE).replace(/[A-Z]/g, letter => letter.toLowerCase());
     cursor.updatedAt = memo.updated_at;
   } else cursor.updatedAt = memo.updated_at;
-  if (memo.match_tier !== undefined) cursor.matchTier = memo.match_tier;
-  if (relaxed) {
-    cursor.relaxed = true;
-    if (memo.search_rank !== undefined) cursor.searchRank = memo.search_rank;
-  }
+  if (relaxed) cursor.relaxed = true;
 
   const bytes = new TextEncoder().encode(JSON.stringify(cursor));
   let binary = "";
@@ -330,46 +321,29 @@ export const listMemos = async (
     ];
   };
 
-  const tieCursorRange = (position: MemoListCursor): Range => {
-    if (includeTrash) {
-      return [
-        "(m.deleted_at < ? OR (m.deleted_at = ? AND m.id < ?))",
-        [position.deletedAt ?? "", position.deletedAt ?? "", position.id],
-      ];
-    }
-    if (sort === "created-desc") {
-      return [
-        "(m.is_pinned < ? OR (m.is_pinned = ? AND (m.created_at < ? OR (m.created_at = ? AND m.id < ?))))",
-        [position.pinned ?? 0, position.pinned ?? 0, position.createdAt ?? "", position.createdAt ?? "", position.id],
-      ];
-    }
-    if (sort === "created-asc") {
-      return [
-        "(m.is_pinned < ? OR (m.is_pinned = ? AND (m.created_at > ? OR (m.created_at = ? AND m.id > ?))))",
-        [position.pinned ?? 0, position.pinned ?? 0, position.createdAt ?? "", position.createdAt ?? "", position.id],
-      ];
-    }
-    if (sort === "updated-asc") {
-      return [
-        "(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at > ? OR (m.updated_at = ? AND m.id > ?))))",
-        [position.pinned ?? 0, position.pinned ?? 0, position.updatedAt ?? "", position.updatedAt ?? "", position.id],
-      ];
-    }
-    if (isTitleSort(sort)) {
-      return titleCursorRange(position);
-    }
-    return [
-      "(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))",
-      [position.pinned ?? 0, position.pinned ?? 0, position.updatedAt ?? "", position.updatedAt ?? "", position.id],
-    ];
-  };
-
   const cursorConditions = [...baseConditions];
   const cursorBinds = [...baseBinds];
   if (cursor) {
-    const [condition, values] = tieCursorRange(cursor);
-    cursorConditions.push(condition);
-    cursorBinds.push(...values);
+    if (includeTrash) {
+      cursorConditions.push("(m.deleted_at < ? OR (m.deleted_at = ? AND m.id < ?))");
+      cursorBinds.push(cursor.deletedAt ?? "", cursor.deletedAt ?? "", cursor.id);
+    } else if (sort === "created-desc") {
+      cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.created_at < ? OR (m.created_at = ? AND m.id < ?))))");
+      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.createdAt ?? "", cursor.createdAt ?? "", cursor.id);
+    } else if (sort === "created-asc") {
+      cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.created_at > ? OR (m.created_at = ? AND m.id > ?))))");
+      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.createdAt ?? "", cursor.createdAt ?? "", cursor.id);
+    } else if (sort === "updated-asc") {
+      cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at > ? OR (m.updated_at = ? AND m.id > ?))))");
+      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
+    } else if (isTitleSort(sort)) {
+      const [condition, values] = titleCursorRange(cursor);
+      cursorConditions.push(condition);
+      cursorBinds.push(...values);
+    } else {
+      cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))");
+      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
+    }
   }
 
   const pageLimit = limit + 1;
@@ -402,64 +376,9 @@ export const listMemos = async (
     const searchQuery = buildMemoSearchQuery(query);
     const likeQuery = `%${escapeLike(query)}%`;
     const tableMatches = sharedTableSearch(query, input.workspaceId);
-    const strictTitleTokens = searchQuery.groups.flatMap((group) => group.strictTokens);
-    const buildSearchRanking = (relaxedMode: boolean, includeRankInOrder: boolean) => {
-      const tierClause = buildSqliteTitleMatchTierClause(
-        query,
-        {
-          strictTokens: strictTitleTokens,
-          coverageTerms: searchQuery.coverageTerms,
-          relaxed: relaxedMode,
-        },
-        "m.title",
-      );
-      const orderParts = includeRankInOrder
-        ? ["sm.search_rank ASC", "sm.match_tier DESC", getOrderBy()]
-        : ["sm.match_tier DESC", getOrderBy()];
-
-      const rankCursorConditions: string[] = [];
-      const rankCursorBinds: unknown[] = [];
-      if (cursor) {
-        const [tieCondition, tieBinds] = tieCursorRange(cursor);
-        if (cursor.matchTier !== undefined) {
-          if (includeRankInOrder && cursor.searchRank !== undefined) {
-            rankCursorConditions.push(
-              `(sm.search_rank > ? OR (sm.search_rank = ? AND (sm.match_tier < ? OR (sm.match_tier = ? AND ${tieCondition}))))`,
-            );
-            rankCursorBinds.push(
-              cursor.searchRank,
-              cursor.searchRank,
-              cursor.matchTier,
-              cursor.matchTier,
-              ...tieBinds,
-            );
-          } else {
-            rankCursorConditions.push(
-              `(sm.match_tier < ? OR (sm.match_tier = ? AND ${tieCondition}))`,
-            );
-            rankCursorBinds.push(cursor.matchTier, cursor.matchTier, ...tieBinds);
-          }
-        } else {
-          rankCursorConditions.push(tieCondition);
-          rankCursorBinds.push(...tieBinds);
-        }
-      }
-
-      return {
-        tierSql: tierClause?.sql ?? "0",
-        tierBinds: tierClause?.binds ?? [],
-        orderBySql: orderParts.join(", "),
-        cursorConditions: rankCursorConditions,
-        cursorBinds: rankCursorBinds,
-      };
-    };
-
     if (searchQuery.strict) {
-      const runFtsSearch = async (ftsExpr: string, relaxedMode: boolean) => {
+      const runFtsSearch = async (ftsExpr: string) => {
         const searchPrefix = [ftsExpr, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings];
-        const ranking = buildSearchRanking(relaxedMode, relaxedMode);
-        const outerWhere = [...baseConditions, ...ranking.cursorConditions];
-        const outerBinds = [...baseBinds, ...ranking.cursorBinds];
         const [rows, totalRow] = await Promise.all([
           database.prepare(
             `WITH raw_matches(memo_id, rank) AS (
@@ -486,12 +405,6 @@ export const listMemos = async (
                SELECT memo_id, MIN(rank) AS rank
                FROM raw_matches
                GROUP BY memo_id
-             ),
-             scored_matches AS (
-               SELECT s.memo_id, s.rank AS search_rank, ${ranking.tierSql} AS match_tier
-               FROM search_matches s
-               CROSS JOIN memos m ON m.id = s.memo_id
-               WHERE m.workspace_id = ? AND ${deletedClause}
              )
              SELECT m.id, ${titleSelect} m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                     m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
@@ -499,15 +412,14 @@ export const listMemos = async (
                     CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
                       SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
                     ) END AS shared_table_count,
-                    ${CONNECTOR_PROVIDERS_SELECT_SQL},
-                    sm.match_tier, sm.search_rank
-             FROM scored_matches sm
-             CROSS JOIN memos m ON m.id = sm.memo_id ${feedJoin}
+                    ${CONNECTOR_PROVIDERS_SELECT_SQL}
+             FROM search_matches s
+             CROSS JOIN memos m ON m.id = s.memo_id ${feedJoin}
              INNER JOIN memo_contents mc ON mc.memo_id = m.id
-             WHERE ${outerWhere.join(" AND ")}
-             ORDER BY ${ranking.orderBySql}
+             WHERE ${cursorConditions.join(" AND ")}
+             ORDER BY ${getOrderBy()}
              LIMIT ?`,
-          ).bind(...searchPrefix, ...ranking.tierBinds, input.workspaceId, ...outerBinds, pageLimit).all<MemoSummaryRow>(),
+          ).bind(...searchPrefix, ...cursorBinds, pageLimit).all<MemoSummaryRow>(),
           input.includeTotal === false ? Promise.resolve(null) : database.prepare(
             `WITH raw_matches(memo_id) AS (
                SELECT memo_id
@@ -544,10 +456,10 @@ export const listMemos = async (
       };
 
       let usedRelaxed = Boolean(cursor?.relaxed && searchQuery.relaxed);
-      let result = await runFtsSearch(usedRelaxed ? searchQuery.relaxed : searchQuery.strict, usedRelaxed);
+      let result = await runFtsSearch(usedRelaxed ? searchQuery.relaxed : searchQuery.strict);
       if (!cursor && result.rows.length === 0 && searchQuery.relaxed && searchQuery.relaxed !== searchQuery.strict) {
         usedRelaxed = true;
-        result = await runFtsSearch(searchQuery.relaxed, true);
+        result = await runFtsSearch(searchQuery.relaxed);
       }
       return finish(result.rows, result.totalCount, usedRelaxed);
     }
@@ -556,31 +468,23 @@ export const listMemos = async (
       OR m.id IN (SELECT table_id FROM (${tableMatches.sql})))`;
     const searchConditions = [...baseConditions, searchClause];
     const searchBinds = [...baseBinds, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings];
-    const ranking = buildSearchRanking(false, false);
-    const outerWhere = ranking.cursorConditions.length ? ranking.cursorConditions : ["1 = 1"];
+    const searchCursorConditions = [...cursorConditions, searchClause];
+    const searchCursorBinds = [...cursorBinds, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings];
     const [rows, totalRow] = await Promise.all([
       database.prepare(
-        `WITH scored_matches AS (
-           SELECT m.id AS memo_id, 0.0 AS search_rank, ${ranking.tierSql} AS match_tier
-           FROM memos m
-           INNER JOIN memo_contents mc ON mc.memo_id = m.id
-           WHERE ${searchConditions.join(" AND ")}
-         )
-         SELECT m.id, ${titleSelect} m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
+        `SELECT m.id, ${titleSelect} m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                 m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
                 mc.content_text, mc.content_markdown,
                   CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
                     SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
                   ) END AS shared_table_count,
-                  ${CONNECTOR_PROVIDERS_SELECT_SQL},
-                  sm.match_tier, sm.search_rank
-         FROM scored_matches sm
-         CROSS JOIN memos m ON m.id = sm.memo_id ${feedJoin}
+                  ${CONNECTOR_PROVIDERS_SELECT_SQL}
+         FROM memos m ${feedJoin}
          INNER JOIN memo_contents mc ON mc.memo_id = m.id
-         WHERE ${outerWhere.join(" AND ")}
-         ORDER BY ${ranking.orderBySql}
+         WHERE ${searchCursorConditions.join(" AND ")}
+         ORDER BY ${getOrderBy()}
          LIMIT ?`,
-      ).bind(...ranking.tierBinds, ...searchBinds, ...ranking.cursorBinds, pageLimit).all<MemoSummaryRow>(),
+      ).bind(...searchCursorBinds, pageLimit).all<MemoSummaryRow>(),
       input.includeTotal === false ? Promise.resolve(null) : database.prepare(
         `SELECT COUNT(*) AS count
          FROM memos m

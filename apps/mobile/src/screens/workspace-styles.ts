@@ -1622,20 +1622,10 @@ const baseWorkspaceStyles = StyleSheet.create({
   moveSelectionSheet: {
     maxHeight: "76%",
   },
-  pickerSheetExpanded: {
-    flex: 1,
-    maxHeight: "100%",
-  },
-  pickerSearchRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingTop: 8,
-  },
-  pickerSearchBox: {
-    flex: 1,
-    marginBottom: 0,
+  moveSelectionSearch: {
+    borderBottomColor: "#f1f5f9",
+    borderBottomWidth: 1,
+    padding: 12,
   },
   moveSelectionList: {
     gap: 8,
@@ -1646,7 +1636,6 @@ const baseWorkspaceStyles = StyleSheet.create({
     borderColor: "#fecaca",
     borderRadius: 8,
     borderWidth: 1,
-    marginHorizontal: 12,
     marginTop: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,

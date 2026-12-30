@@ -65,13 +65,12 @@ describe("App Store listing copy", () => {
     expect(headingBlock(japanese, "Keywords")).not.toContain("Evernote");
   });
 
-  test("keeps retired public demo credentials out of every App Store locale file", () => {
+  test("keeps App Review demo credentials in every App Store locale file", () => {
     for (const source of [english, chinese, japanese]) {
-      expect(source).not.toContain("https://demo.edgeever.org");
-      expect(source).not.toContain("ee-demo");
-      expect(source).not.toContain("demo#dZ6Q29Zjfor%");
+      expect(source).toContain("https://demo.edgeever.org");
+      expect(source).toContain("ee-demo");
+      expect(source).toContain("demo#dZ6Q29Zjfor%");
       expect(source).not.toContain("notes.example.com");
-      expect(source).toContain("App Store Connect");
     }
   });
 });

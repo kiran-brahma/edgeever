@@ -32,24 +32,12 @@ actor SyncEngine {
             var snapshotTotalCount = 0
             var snapshotIdentity = "legacy"
             var firstPage = true
-            var useCompactTableSync = false
 
             while true {
-                let page: MobileSyncBootstrapPage
-                do {
-                    page = try await client.getMobileSyncBootstrapPage(
-                        afterId: afterId,
-                        limit: SyncProtocol.bootstrapPageSize,
-                        tableRecords: useCompactTableSync
-                    )
-                } catch let apiError as APIError where apiError.code == "table_upgrade_required" && !useCompactTableSync {
-                    useCompactTableSync = true
-                    page = try await client.getMobileSyncBootstrapPage(
-                        afterId: afterId,
-                        limit: SyncProtocol.bootstrapPageSize,
-                        tableRecords: true
-                    )
-                }
+                let page = try await client.getMobileSyncBootstrapPage(
+                    afterId: afterId,
+                    limit: SyncProtocol.bootstrapPageSize
+                )
                 if firstPage {
                     snapshotCursor = page.snapshotCursor
                     snapshotTotalCount = page.totalCount ?? 0
@@ -79,25 +67,13 @@ actor SyncEngine {
         }
 
         var currentCursor = cursor ?? 0
-        let currentIdentity = identity ?? "legacy"
-        var useCompactTableChanges = false
+        var currentIdentity = identity ?? "legacy"
 
         while true {
-            let page: MobileSyncChangesPage
-            do {
-                page = try await client.getMobileSyncChanges(
-                    cursor: currentCursor,
-                    limit: SyncProtocol.changePageSize,
-                    tableRecords: useCompactTableChanges
-                )
-            } catch let apiError as APIError where apiError.code == "table_upgrade_required" && !useCompactTableChanges {
-                useCompactTableChanges = true
-                page = try await client.getMobileSyncChanges(
-                    cursor: currentCursor,
-                    limit: SyncProtocol.changePageSize,
-                    tableRecords: true
-                )
-            }
+            let page = try await client.getMobileSyncChanges(
+                cursor: currentCursor,
+                limit: SyncProtocol.changePageSize
+            )
             if SyncProtocol.hasCursorRewound(localCursor: currentCursor, serverCursor: page.serverCursor)
                 || SyncProtocol.hasIdentityChanged(localIdentity: currentIdentity, serverIdentity: page.syncIdentity)
             {

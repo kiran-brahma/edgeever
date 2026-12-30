@@ -52,10 +52,7 @@ export type MobileViewsCopy = {
   layoutChart: string;
   addInLane: string;
   noLaneRecords: string;
-  loadMore?: (remaining: number) => string;
 };
-
-const INITIAL_LIST_ROW_LIMIT = 100;
 
 function OptionPill({
   field,
@@ -112,7 +109,6 @@ export function MobileStructuredTableListView({
   onToggleCheckbox: (record: TableRecord, field: TableField) => Promise<void>;
 }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [rowLimit, setRowLimit] = useState(INITIAL_LIST_ROW_LIMIT);
   const layout = useMemo(() => resolveCompactListFields(document, view), [document, view]);
   if (!layout) return null;
 
@@ -200,9 +196,6 @@ export function MobileStructuredTableListView({
     );
   };
 
-  const remainingCount = Math.max(0, records.length - rowLimit);
-  let remainingBudget = rowLimit;
-
   return (
     <ScrollView
       style={[styles.scrollFill, { backgroundColor: theme.surfaceBg }]}
@@ -210,9 +203,6 @@ export function MobileStructuredTableListView({
     >
       {sections && sections.length > 0 ? (
         sections.map((section) => {
-          if (remainingBudget <= 0) return null;
-          const visibleSectionRecords = section.records.slice(0, remainingBudget);
-          remainingBudget = Math.max(0, remainingBudget - visibleSectionRecords.length);
           const isCollapsed = Boolean(collapsed[section.key]);
           const label = section.empty ? copy.uncategorized : section.label;
           return (
@@ -240,26 +230,13 @@ export function MobileStructuredTableListView({
                   {section.records.length}
                 </Text>
               </Pressable>
-              {!isCollapsed ? visibleSectionRecords.map(renderRow) : null}
+              {!isCollapsed ? section.records.map(renderRow) : null}
             </View>
           );
         })
       ) : (
-        records.slice(0, rowLimit).map(renderRow)
+        records.map(renderRow)
       )}
-      {remainingCount > 0 ? (
-        <Pressable
-          onPress={() => setRowLimit((prev) => prev + INITIAL_LIST_ROW_LIMIT)}
-          style={[
-            styles.loadMoreBtn,
-            { backgroundColor: theme.groupBg, borderColor: theme.borderColor },
-          ]}
-        >
-          <Text style={[styles.loadMoreText, { color: theme.textColor }]}>
-            {copy.loadMore ? copy.loadMore(remainingCount) : `+${Math.min(INITIAL_LIST_ROW_LIMIT, remainingCount)} (${remainingCount})`}
-          </Text>
-        </Pressable>
-      ) : null}
     </ScrollView>
   );
 }
@@ -582,18 +559,6 @@ const styles = StyleSheet.create({
   checkedTitle: {
     opacity: 0.55,
     textDecorationLine: "line-through",
-  },
-  loadMoreBtn: {
-    margin: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: "center",
-  },
-  loadMoreText: {
-    fontSize: 13,
-    fontWeight: "600",
   },
   listMeta: {
     fontSize: 12,

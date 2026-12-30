@@ -527,7 +527,7 @@ extension StructuredTableDocument {
         }
     }
 
-    static func parseISO8601Date(_ raw: String) -> Date? {
+    private static func parseISO8601Date(_ raw: String) -> Date? {
         let withFrac = ISO8601DateFormatter()
         withFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let d = withFrac.date(from: raw) { return d }

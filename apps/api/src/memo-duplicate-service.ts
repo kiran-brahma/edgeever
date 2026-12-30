@@ -37,7 +37,6 @@ type DuplicateResourceRow = {
   width: number | null;
   height: number | null;
   metadata_json: string;
-  source_modified_at: string | null;
 };
 
 const parseDoc = (json: string): TiptapDoc => {
@@ -96,7 +95,7 @@ export const duplicateMemoRecord = async (
   }
 
   const resources = (await db.prepare(
-    `SELECT id, object_key, storage_config_id, kind, mime_type, filename, byte_size, sha256, width, height, metadata_json, source_modified_at
+    `SELECT id, object_key, storage_config_id, kind, mime_type, filename, byte_size, sha256, width, height, metadata_json
      FROM resources
      WHERE memo_id = ? AND is_deleted = 0
        AND COALESCE(json_extract(metadata_json, '$.pending'), 0) <> 1
@@ -232,8 +231,8 @@ export const duplicateMemoRecord = async (
       ...copies.map((copy) => db.prepare(
         `INSERT INTO resources (
           id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, created_at, updated_at, source_modified_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          byte_size, sha256, width, height, metadata_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         copy.newId,
         newMemoId,
@@ -250,7 +249,6 @@ export const duplicateMemoRecord = async (
         copiedMetadataJson(copy.metadata_json),
         now,
         now,
-        copy.source_modified_at ?? null,
       )),
       auditStatement(db, actor.actorType, actor.actorId, "memo.duplicate", "memo", newMemoId, {
         sourceMemoId: memoId,

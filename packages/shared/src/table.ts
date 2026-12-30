@@ -54,7 +54,6 @@ export * from "./table-summary";
 export * from "./table-group";
 export * from "./table-search";
 export * from "./table-row-ops";
-export * from "./table-import";
 
 export {
   CELL_TEXT_LIMIT,
@@ -69,7 +68,6 @@ export {
   hasTableFieldValues,
   isDateLikeFieldType,
   isSelectLikeFieldType,
-  LEGACY_TABLE_HYDRATION_LIMIT,
   listTableAttachmentResourceIds,
   TABLE_ATTACHMENT_FILTER_OPERATORS,
   TABLE_ATTACHMENT_LIMIT,
@@ -78,8 +76,6 @@ export {
   TABLE_FILTER_OPERATORS,
   TABLE_RECORD_LIMIT,
   TABLE_SCHEMA_VERSION,
-  TABLE_VERSION_WINDOW_CHANGES,
-  TABLE_VERSION_WINDOW_DAYS,
   tableAttachmentUrl,
   tableFormFields,
   type LegacyTableDocument,
@@ -91,8 +87,6 @@ export {
   type TableFieldType,
   type TableFilter,
   type TableFilterOperator,
-  type TableQueryPage,
-  type TableQueryRequest,
   type TableRecord,
   type TableSeedLabels,
   type TableSort,

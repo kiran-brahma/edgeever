@@ -535,7 +535,6 @@ const RichEditorPane = ({
     hydratedEditorMemoId,
     markdownSource: mdMode.markdownSource,
     markdownSourceEditorRef: mdMode.markdownSourceEditorRef,
-    mobileTextAreaRef,
     memo,
     noteProse,
     notebookName: prefs.notebookName ?? "",
@@ -818,9 +817,6 @@ const RichEditorPane = ({
           onTogglePhonePreview={() => prefs.handlePhonePreviewChange(!prefs.phonePreviewOpen)}
           onCopyToWeChat={() => void docActions.handleCopyToWeChat()}
           onCopyMemoId={() => void persistence.handleCopyMemoId()}
-          onCopyMarkdown={() => void docActions.handleCopyMarkdown()}
-          onCopySelectedMarkdown={() => void docActions.handleCopySelectedMarkdown(true)}
-          hasSelectionInMoreMenu={docActions.hasSelectionInMoreMenu}
           onDuplicateMemo={onDuplicateMemo ? () => onDuplicateMemo(memo) : undefined}
           onOpenInNewWindow={onOpenInNewWindow ? () => onOpenInNewWindow(memo.id) : undefined}
           onExportMarkdown={docActions.handleExportMarkdown}
@@ -892,7 +888,6 @@ const RichEditorPane = ({
           onMarkdownSourceReady={mdMode.handleMarkdownSourceReady}
           markdownAiMenu={selectionAi.markdownAiMenu}
           onRequestSelectionAi={selectionAi.requestSelectionAi}
-          onCopySelectedMarkdown={() => void docActions.handleCopySelectedMarkdown(false)}
           onEditorClickCapture={linkInteractions.handleEditorClickCapture}
           onEditorMouseOver={linkInteractions.handleEditorMouseOver}
           onEditorMouseOut={linkInteractions.handleEditorMouseOut}
@@ -948,7 +943,6 @@ const RichEditorPane = ({
           onResourceRename={resourceHandlers.handleResourceRename}
           onResourceDelete={resourceHandlers.handleResourceDelete}
           memoIdCopyNotice={persistence.memoIdCopyNotice}
-          markdownCopyNotice={docActions.markdownCopyNotice}
           resourceCopyNotice={resourceHandlers.resourceCopyNotice}
           wechatCopyState={docActions.wechatCopyState}
           wechatCopyError={docActions.wechatCopyError}

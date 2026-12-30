@@ -199,9 +199,7 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
   });
 
   if (upgradeFromPre0110) {
-    for (const file of migrations.filter((entry) => entry >= "migrations/0110_internal_shares.sql")) {
-      db.exec(readFileSync(file, "utf8"));
-    }
+    db.exec(readFileSync("migrations/0110_internal_shares.sql", "utf8"));
   }
 
   const storage = createSelfHostedStorageAdapter(db, "/tmp/edgeever-internal-share-unused");

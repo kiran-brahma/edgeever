@@ -177,6 +177,18 @@ const MfaLoginForm = ({ username, isSubmitting, error, onSubmit, onBack }: MfaLo
   );
 };
 
+const DEMO_LOGIN_CREDENTIALS = {
+  username: "ee-demo",
+  password: "demo#dZ6Q29Zjfor%",
+};
+
+const getDefaultLoginCredentials = () => {
+  const hostname = window.location.hostname;
+  const isDemoHost = hostname === "demo.edgeever.org" || hostname.startsWith("edgeever-demo.");
+
+  return isDemoHost ? DEMO_LOGIN_CREDENTIALS : { username: "", password: "" };
+};
+
 export const LoginScreen = ({
   error,
   instanceUrl: initialInstanceUrl,
@@ -196,8 +208,8 @@ export const LoginScreen = ({
   const [instanceUrl, setInstanceUrl] = useState(() =>
     isCustomSelfHostedUrl(initialInstanceUrl) ? (initialInstanceUrl ?? "") : "",
   );
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState(() => getDefaultLoginCredentials().username);
+  const [password, setPassword] = useState(() => getDefaultLoginCredentials().password);
   const oauthStackRef = useRef<HTMLDivElement | null>(null);
   const [oauthLabelWidth, setOauthLabelWidth] = useState<number | null>(null);
 

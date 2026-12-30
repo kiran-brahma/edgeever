@@ -28,8 +28,6 @@ import type {
   TotpSetupResponse,
   TotpSetupVerifyInput,
   TotpStatus,
-  TableQueryPage,
-  TableQueryRequest,
 } from "@edgeever/shared";
 import { createAiEndpoints } from "./ai-endpoints";
 import { createBackupRestoreEndpoints } from "./backup-restore-client";
@@ -314,17 +312,15 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         body: JSON.stringify({}),
       }),
 
-    listNotebooks: (signal?: AbortSignal) => request<ListNotebooksResponse>("/api/v1/notebooks", signal && { signal }),
+    listNotebooks: () => request<ListNotebooksResponse>("/api/v1/notebooks"),
 
-    syncBootstrap: (params?: { afterId?: string | null; limit?: number; tableRecords?: boolean; compactTable?: boolean }) => {
+    syncBootstrap: (params?: { afterId?: string | null; limit?: number }) => {
       const search = new URLSearchParams();
       if (params?.afterId) {
         search.set("afterId", params.afterId);
         search.set("includeMetadata", "0");
       }
       if (params?.limit) search.set("limit", String(params.limit));
-      if (params?.tableRecords) search.set("tableRecords", "1");
-      if (params?.compactTable) search.set("compactTable", "1");
       const suffix = search.toString() ? `?${search.toString()}` : "";
       return request<SyncBootstrapResponse>(`/api/v1/sync/bootstrap${suffix}`);
     },
@@ -571,61 +567,16 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         method: "DELETE",
       }),
 
-    getMemo: (memoId: string, options?: { includeDeleted?: boolean; compactTable?: boolean; tableRecords?: boolean }) => {
+    getMemo: (memoId: string, options?: { includeDeleted?: boolean }) => {
       const search = new URLSearchParams();
 
       if (options?.includeDeleted) {
         search.set("includeDeleted", "1");
       }
-      if (options?.compactTable) {
-        search.set("compactTable", "1");
-      }
-      if (options?.tableRecords) {
-        search.set("tableRecords", "1");
-      }
 
       const suffix = search.toString() ? `?${search.toString()}` : "";
       return request<MemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}${suffix}`);
     },
-
-    queryTableRecords: (memoId: string, payload: TableQueryRequest) =>
-      request<TableQueryPage>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/query`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
-
-    applyTableOperations: (
-      memoId: string,
-      payload: { expectedRevision: number; operations: unknown[] },
-      options?: { compactTable?: boolean },
-    ) => {
-      const suffix = options?.compactTable ? "?compactTable=1" : "";
-      return request<MemoResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/operations${suffix}`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-    },
-
-    queryPublicMemoShareTable: (token: string, payload: TableQueryRequest) =>
-      request<TableQueryPage>(`/api/public/shares/${encodeURIComponent(token)}/table/query`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
-
-    queryPublicNotebookShareTable: (token: string, memoId: string, payload: TableQueryRequest) =>
-      request<TableQueryPage>(
-        `/api/public/notebook-shares/${encodeURIComponent(token)}/memos/${encodeURIComponent(memoId)}/table/query`,
-        {
-          method: "POST",
-          body: JSON.stringify(payload),
-        },
-      ),
-
-    querySharedWithMeMemoTable: (memoId: string, payload: TableQueryRequest) =>
-      request<TableQueryPage>(`/api/v1/shared-with-me/memos/${encodeURIComponent(memoId)}/table/query`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
 
     getTablePageNotebook: (memoId: string) =>
       request<{ notebookId: string | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page-notebook`),
@@ -686,7 +637,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         method: "DELETE",
       }),
 
-    getMarkdownExportPage: (offset = 0, limit = 50, memoIds?: string[], cursor?: string, scope?: { notebookId: string; signal: AbortSignal }) => {
+    getMarkdownExportPage: (offset = 0, limit = 50, memoIds?: string[], cursor?: string) => {
       const search = new URLSearchParams({
         offset: String(offset),
         limit: String(limit),
@@ -696,8 +647,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       }
       if (offset > 0) search.set("includeTotal", "0");
       if (cursor !== undefined) search.set("cursor", cursor);
-      if (scope) search.set("notebookId", scope.notebookId);
-      return request<MarkdownExportPage>(`/api/v1/exports/markdown?${search.toString()}`, scope && { signal: scope.signal });
+      return request<MarkdownExportPage>(`/api/v1/exports/markdown?${search.toString()}`);
     },
 
     getJsonBackupPage: (offset = 0, limit = 25, cursor?: string) => {
@@ -709,9 +659,9 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     getJsonBackupState: () => request<BackupState>("/api/v1/backups/state"),
 
-    getJsonBackupData: <T>(version: BackupVersion, query: Record<string, string>, signal?: AbortSignal) => {
+    getJsonBackupData: <T>(version: BackupVersion, query: Record<string, string>) => {
       const search = new URLSearchParams({ ...query, identity: version.identity, revision: version.backupRevision });
-      return request<T>(`/api/v1/backups/data?${search}`, signal && { signal });
+      return request<T>(`/api/v1/backups/data?${search}`);
     },
 
     ...backupRestore,

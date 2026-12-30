@@ -7,7 +7,7 @@ const executionContext = {
   props: {},
 } as unknown as ExecutionContext;
 
-const createDatabase = (options: { userId?: string; error?: Error; objectStorageProvider?: string } = {}) =>
+const createDatabase = (options: { userId?: string; error?: Error } = {}) =>
   ({
     prepare(sql: string) {
       return {
@@ -17,9 +17,7 @@ const createDatabase = (options: { userId?: string; error?: Error; objectStorage
         async first() {
           if (options.error) throw options.error;
           if (sql.includes("d1_migrations")) return { name: "0035_normalized_memo_tags.sql" };
-          if (sql.includes("object_storage_configs")) {
-            return { provider: options.objectStorageProvider ?? "s3" };
-          }
+          if (sql.includes("object_storage_configs")) return { provider: "s3" };
           return options.userId ? { id: options.userId } : null;
         },
       };
@@ -60,7 +58,7 @@ describe("production authentication guard", () => {
 
   test("reports a missing R2 binding as object_storage_not_ready", async () => {
     const response = await fetchApi("/api/health", {
-      DB: createDatabase({ userId: "owner", objectStorageProvider: "builtin" }),
+      DB: createDatabase({ userId: "owner" }),
       EDGE_EVER_AUTH_PASSWORD: "configured-secret",
     });
 
@@ -70,19 +68,6 @@ describe("production authentication guard", () => {
         code: "object_storage_not_ready",
         message: "Object storage is not configured. Bind RESOURCES and redeploy.",
       },
-    });
-  });
-
-  test("reports healthy without R2 when external S3 storage is active", async () => {
-    const response = await fetchApi("/api/health", {
-      DB: createDatabase({ userId: "owner", objectStorageProvider: "s3" }),
-      EDGE_EVER_AUTH_PASSWORD: "<MASKED_SECRET_001>!",
-    });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      ok: true,
-      objectStorageProvider: "s3",
     });
   });
 

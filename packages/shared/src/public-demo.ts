@@ -1,10 +1,23 @@
-/** Placeholder for self-hosted instance URL inputs. Avoid fake example.com hosts. */
-export const SELF_HOSTED_INSTANCE_URL_PLACEHOLDER = "https://notes.yourdomain.com";
+/** Public App Review / marketing demo. Never use a fake example host as the login placeholder. */
+export const PUBLIC_DEMO_INSTANCE_URL = "https://demo.edgeever.org";
 
-/** Trim user input for an instance URL without rewriting hosts. */
-export const resolveInstanceUrlInput = (value: string) => value.trim();
+const publicDemoAliasHost = (value: string) =>
+  value
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/^https?:\/\//i, "")
+    .toLowerCase();
 
-/** Trim whitespace, default missing schemes to https://, and drop trailing slashes. */
+/** Map the App Review typo "demo" (and https://demo) to the real public instance. */
+export const resolveInstanceUrlInput = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return trimmed;
+  }
+  return publicDemoAliasHost(trimmed) === "demo" ? PUBLIC_DEMO_INSTANCE_URL : trimmed;
+};
+
+/** Resolve aliases, default missing schemes to https://, and drop trailing slashes. */
 export const normalizeInstanceUrl = (value: string) => {
   const resolved = resolveInstanceUrlInput(value);
   if (!resolved) {

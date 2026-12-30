@@ -14,11 +14,9 @@ import {
   listNotebookInternalShares,
   listSharedWithMeMemos,
   listSharedWithMeNotebooks,
-  querySharedWithMeMemoTable,
   revokeMemoInternalShare,
   revokeNotebookInternalShare,
 } from "./internal-share-service";
-import { tableQuerySchema } from "./shared-table-routes";
 import { getAuditActor, getWorkspaceId, requireUser } from "./request-auth";
 
 const requireAuthenticatedUserId = (c: AppContext): { userId: string } | Response => {
@@ -203,31 +201,14 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
   app.get("/api/v1/shared-with-me/memos/:id", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
-    const compactTable = c.req.query("compactTable") === "1" || c.req.query("tableRecords") === "1";
     const memo = await getSharedWithMeMemoDetail(
       c.env.storage.db,
       user.userId,
       getWorkspaceId(c),
       c.req.param("id"),
-      { compactTable },
     );
     if (!memo) return notFound(c, "Shared memo not found");
     c.header("Cache-Control", "private, no-store");
     return c.json({ memo });
-  });
-
-  app.post("/api/v1/shared-with-me/memos/:id/table/query", zValidator("json", tableQuerySchema), async (c) => {
-    const user = requireAuthenticatedUserId(c);
-    if (user instanceof Response) return user;
-    const page = await querySharedWithMeMemoTable(
-      c.env.storage.db,
-      user.userId,
-      getWorkspaceId(c),
-      c.req.param("id"),
-      c.req.valid("json"),
-    );
-    if (!page) return notFound(c, "Shared table not found");
-    c.header("Cache-Control", "private, no-store");
-    return c.json(page);
   });
 };

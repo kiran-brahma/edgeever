@@ -38,7 +38,6 @@ export * from "./startup-notebook";
 export * from "./notebook-appearance";
 export * from "./revision-diff";
 export * from "./resource-links";
-export * from "./resource-timestamps";
 export * from "./schemas";
 export * from "./sharing";
 export * from "./search-segmentation";

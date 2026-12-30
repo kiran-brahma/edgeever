@@ -44,7 +44,6 @@ import { createLocalDataScope } from "@/lib/local-mirror";
 import { resolveMemoNotebookViewSync } from "@/lib/memo-notebook-view-sync";
 import { isBrowserOnline } from "@/lib/network-status";
 import { isRendererRecoveryRequired } from "@/lib/renderer-recovery";
-import { usePinnedTags } from "@/lib/pinned-tags";
 import { createRepository } from "@/lib/repository";
 import {
   readStartupNotebookState,
@@ -221,7 +220,6 @@ export const WorkspaceApp = ({
         : "home"
   );
   const prefs = useWorkspacePreferences(preferenceScope);
-  const tagPins = usePinnedTags(preferenceScope, localDataScope);
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   const plugin = useWorkspacePluginHost({
     repository,
@@ -851,7 +849,6 @@ export const WorkspaceApp = ({
             <WorkspaceSidebarAndList
               runtime={runtime}
               prefs={prefs}
-              tagPins={tagPins}
               paneResize={paneResize}
               queries={queries}
               mutations={mutations}
@@ -919,7 +916,6 @@ export const WorkspaceApp = ({
             <WorkspaceRightPane
               runtime={runtime}
               prefs={prefs}
-              tagPins={tagPins}
               queries={queries}
               mutations={mutations}
               nav={nav}

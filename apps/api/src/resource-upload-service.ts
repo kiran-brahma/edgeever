@@ -44,7 +44,6 @@ export type ResourceUploadRow = {
   part_size: number;
   part_count: number;
   restore_metadata_json: string | null;
-  source_modified_at?: string | null;
   created_at: string;
   updated_at: string;
   expires_at: string;
@@ -77,7 +76,7 @@ const cleanupExpiredResourceUploads = async (context: AppContext) => {
   const expired = await context.env.storage.db.prepare(
     `SELECT id, workspace_id, memo_id, resource_id, storage_config_id, bucket_name, object_key,
             provider_upload_id, kind, mime_type, filename, byte_size, part_size, part_count, restore_metadata_json,
-            source_modified_at, created_at, updated_at, expires_at
+            created_at, updated_at, expires_at
      FROM resource_uploads
      WHERE workspace_id = ? AND expires_at <= ?
      ORDER BY expires_at ASC LIMIT 10`,
@@ -103,7 +102,7 @@ export const getResourceUpload = (
 ) => context.env.storage.db.prepare(
   `SELECT id, workspace_id, memo_id, resource_id, storage_config_id, bucket_name, object_key,
           provider_upload_id, kind, mime_type, filename, byte_size, part_size, part_count, restore_metadata_json,
-          source_modified_at, created_at, updated_at, expires_at
+          created_at, updated_at, expires_at
    FROM resource_uploads WHERE id = ? AND workspace_id = ?`,
 ).bind(uploadId, getWorkspaceId(context)).first<ResourceUploadRow>();
 
@@ -134,7 +133,7 @@ export const getResourceUploadStatus = async (
 
 export const initiateResourceUpload = async (
   context: AppContext,
-  input: { memoId: string; filename: string; mimeType: string; byteSize: number; sourceModifiedAt?: string | null },
+  input: { memoId: string; filename: string; mimeType: string; byteSize: number },
 ) => {
   await cleanupExpiredResourceUploads(context);
   input = { ...input, mimeType: resolveResourceUploadMimeType(input.filename, input.mimeType) };
@@ -167,8 +166,8 @@ export const initiateResourceUpload = async (
       `INSERT INTO resource_uploads (
         id, workspace_id, memo_id, resource_id, storage_config_id, bucket_name, object_key,
         provider_upload_id, kind, mime_type, filename, byte_size, part_size, part_count, restore_metadata_json,
-        source_modified_at, created_at, updated_at, expires_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        created_at, updated_at, expires_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       uploadId,
       workspaceId,
@@ -185,7 +184,6 @@ export const initiateResourceUpload = async (
       RESOURCE_UPLOAD_PART_BYTES,
       partCount,
       null,
-      input.sourceModifiedAt ?? null,
       now,
       now,
       expiresAt,
@@ -380,8 +378,8 @@ const completeRestoredResourceUpload = async (
       context.env.storage.db.prepare(
         `INSERT INTO resources (
           id, memo_id, original_memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, is_deleted, created_at, updated_at, source_modified_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL)
+          byte_size, sha256, width, height, metadata_json, is_deleted, created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)
         ON CONFLICT(id) DO UPDATE SET
           memo_id = excluded.memo_id,
           original_memo_id = excluded.original_memo_id,
@@ -398,7 +396,6 @@ const completeRestoredResourceUpload = async (
           metadata_json = excluded.metadata_json,
           is_deleted = 0,
           updated_at = excluded.updated_at,
-          source_modified_at = excluded.source_modified_at,
           deleted_at = NULL`,
       ).bind(
         metadata.id,
@@ -417,7 +414,6 @@ const completeRestoredResourceUpload = async (
         JSON.stringify({ source: "edgeever-zip-import" }),
         metadata.createdAt,
         now,
-        metadata.sourceModifiedAt ?? null,
       ),
       auditStatement(
         context.env.storage.db,
@@ -501,8 +497,8 @@ export const completeResourceUpload = async (
       context.env.storage.db.prepare(
         `INSERT INTO resources (
           id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, created_at, updated_at, source_modified_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          byte_size, sha256, width, height, metadata_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         upload.resource_id,
         upload.memo_id,
@@ -519,7 +515,6 @@ export const completeResourceUpload = async (
         JSON.stringify(metadata),
         now,
         now,
-        upload.source_modified_at ?? null,
       ),
       auditStatement(
         context.env.storage.db,

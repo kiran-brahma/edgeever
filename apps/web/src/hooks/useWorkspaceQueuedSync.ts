@@ -138,8 +138,7 @@ export const useWorkspaceQueuedSync = ({
         applyMemoIdMappings(result.memoIdMappings);
         window.dispatchEvent(new CustomEvent("edgeever:sync-completed", { detail: result }));
         setSyncSummary(await getDesktopSyncSummary());
-        // This sync also pulls remote notes, so tag counts can change without a local edit.
-        await Promise.all([invalidateSyncQueries(), queryClient.invalidateQueries({ queryKey: ["tags"] })]);
+        await invalidateSyncQueries();
         return;
       }
 
@@ -147,7 +146,6 @@ export const useWorkspaceQueuedSync = ({
       let trashedNotebook = false;
       let linkedChanges = false;
       let noteDeletionSettled = false;
-      let deletedElsewhere = false;
       const result = await syncQueuedChanges({
         scope: localDataScope,
         onMemoAcknowledged: async (memo) => {
@@ -190,8 +188,6 @@ export const useWorkspaceQueuedSync = ({
           if (["memo.delete", "memo.deleteBatch", "memo.emptyTrash", "memo.update"].includes(item.kind)) {
             noteDeletionSettled = true;
           }
-          // An update only settles as an action when its note was deleted on another device.
-          if (item.kind === "memo.update") deletedElsewhere = true;
           if (item.kind === "notebook.trash") {
             trashedNotebook = true;
             return;
@@ -229,7 +225,6 @@ export const useWorkspaceQueuedSync = ({
             await putLocalTemplate(localDataScope, result as MemoTemplate);
           }
           await invalidateSyncQueries();
-          if (item.kind === "memo.merge") await queryClient.invalidateQueries({ queryKey: ["tags"] });
         },
       });
       if (trashedNotebook || linkedChanges) {
@@ -239,7 +234,6 @@ export const useWorkspaceQueuedSync = ({
         if (!remaining) await syncLocalMirror(localDataScope).catch(() => undefined);
       }
       window.dispatchEvent(new CustomEvent("edgeever:sync-completed", { detail: result }));
-      if (trashedNotebook || linkedChanges || deletedElsewhere) await queryClient.invalidateQueries({ queryKey: ["tags"] });
       if (trashedNotebook || linkedChanges || result.failed > 0) await invalidateSyncQueries();
       else if (noteDeletionSettled) await queryClient.invalidateQueries({ queryKey: ["memos"] });
     } finally {
@@ -262,7 +256,6 @@ export const useWorkspaceQueuedSync = ({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["memos"] }),
         queryClient.invalidateQueries({ queryKey: ["memo"] }),
-        queryClient.invalidateQueries({ queryKey: ["tags"] }),
       ]);
     } finally {
       setIsSyncingQueuedChanges(false);

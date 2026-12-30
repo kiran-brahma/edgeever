@@ -201,9 +201,6 @@ export type EditorPaneHeaderProps = {
   onTogglePhonePreview: () => void;
   onCopyToWeChat: () => void;
   onCopyMemoId: () => void;
-  onCopyMarkdown: () => void;
-  onCopySelectedMarkdown: () => void;
-  hasSelectionInMoreMenu: boolean;
   onDuplicateMemo?: () => void;
   onOpenInNewWindow?: () => void;
   onExportMarkdown: () => void;
@@ -348,9 +345,6 @@ export const EditorPaneHeader = ({
   onTogglePhonePreview,
   onCopyToWeChat,
   onCopyMemoId,
-  onCopyMarkdown,
-  onCopySelectedMarkdown,
-  hasSelectionInMoreMenu,
   onDuplicateMemo,
   onOpenInNewWindow,
   onExportMarkdown,
@@ -787,9 +781,6 @@ export const EditorPaneHeader = ({
               onTogglePhonePreview={onTogglePhonePreview}
               onCopyToWeChat={onCopyToWeChat}
               onCopyMemoId={onCopyMemoId}
-              onCopyMarkdown={onCopyMarkdown}
-              onCopySelectedMarkdown={onCopySelectedMarkdown}
-              hasSelectionInMoreMenu={hasSelectionInMoreMenu}
               onDuplicateMemo={onDuplicateMemo}
               onOpenInNewWindow={onOpenInNewWindow}
               onExportMarkdown={onExportMarkdown}

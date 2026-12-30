@@ -39,7 +39,6 @@ import type {
 } from "@/lib/app-helpers";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { paneEnterMotion } from "@/lib/motion";
-import type { usePinnedTags } from "@/lib/pinned-tags";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { cn } from "@/lib/utils";
 import { WorkspaceEditorSurface } from "./WorkspaceEditorSurface";
@@ -69,7 +68,6 @@ export const PaneLoadingFallback = ({ label = "Loading" }: { label?: string }) =
 type WorkspaceRightPaneProps = {
   runtime: ReturnType<typeof useWorkspaceRuntimeEffects>;
   prefs: ReturnType<typeof useWorkspacePreferences>;
-  tagPins: ReturnType<typeof usePinnedTags>;
   queries: ReturnType<typeof useWorkspaceQueries>;
   mutations: ReturnType<typeof useWorkspaceMutations>;
   nav: ReturnType<typeof useWorkspaceNavigation>;
@@ -138,7 +136,6 @@ type WorkspaceRightPaneProps = {
 export const WorkspaceRightPane = ({
   runtime,
   prefs,
-  tagPins,
   queries,
   mutations,
   nav,
@@ -357,8 +354,6 @@ export const WorkspaceRightPane = ({
               <TagsPane
                 onClose={nav.handleCloseAssets}
                 onSelectTag={nav.handleSelectTag}
-                pinnedTags={tagPins.pinnedTags}
-                onTogglePinnedTag={tagPins.onTogglePinnedTag}
                 repository={repository}
                 onOpenExecutionCenter={nav.handleOpenExecutionCenter}
               />

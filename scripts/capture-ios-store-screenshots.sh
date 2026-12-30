@@ -19,20 +19,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-: "${EDGEEVER_SCREENSHOT_INSTANCE_URL:?Set EDGEEVER_SCREENSHOT_INSTANCE_URL (private review/screenshot instance HTTPS URL)}"
-: "${EDGEEVER_SCREENSHOT_USERNAME:?Set EDGEEVER_SCREENSHOT_USERNAME}"
-: "${EDGEEVER_SCREENSHOT_PASSWORD:?Set EDGEEVER_SCREENSHOT_PASSWORD}"
-
-# 1. Reset screenshot/review demo server so screenshots have pristine curated notes
+# 1. Reset public demo server so screenshots have pristine curated notes
 python3 - <<'PY'
-import json, os, urllib.request
+import json, urllib.request
 UA = "EdgeEver-iOS/2.47.0"
-base_url = os.environ["EDGEEVER_SCREENSHOT_INSTANCE_URL"].rstrip("/")
-username = os.environ["EDGEEVER_SCREENSHOT_USERNAME"]
-password = os.environ["EDGEEVER_SCREENSHOT_PASSWORD"]
 login_req = urllib.request.Request(
-    f"{base_url}/api/v1/auth/login",
-    data=json.dumps({"username": username, "password": password}).encode(),
+    "https://demo.edgeever.org/api/v1/auth/login",
+    data=json.dumps({"username": "ee-demo", "password": "demo#dZ6Q29Zjfor%"}).encode(),
     headers={"Content-Type": "application/json", "User-Agent": UA},
     method="POST",
 )
@@ -46,7 +39,7 @@ if cookie:
 if token:
     headers["Authorization"] = f"Bearer {token}"
 reset_req = urllib.request.Request(
-    f"{base_url}/api/v1/demo/reset",
+    "https://demo.edgeever.org/api/v1/demo/reset",
     data=b"{}",
     headers=headers,
     method="POST",
@@ -57,16 +50,6 @@ PY
 
 # 2. Add ephemeral XCUITest target in isolated worktree (zero permanent apps/ios diffs)
 mkdir -p "$WORK_DIR/apps/ios/Tests/EdgeEverStoreScreenshotsUITests"
-python3 - "$WORK_DIR/apps/ios/Tests/EdgeEverStoreScreenshotsUITests/ScreenshotCredentials.swift" <<'PY'
-import json, os, sys
-out_path = sys.argv[1]
-with open(out_path, "w", encoding="utf-8") as fh:
-    fh.write("enum ScreenshotCredentials {\n")
-    fh.write(f"    static let instanceURL = {json.dumps(os.environ['EDGEEVER_SCREENSHOT_INSTANCE_URL'].rstrip('/'))}\n")
-    fh.write(f"    static let username = {json.dumps(os.environ['EDGEEVER_SCREENSHOT_USERNAME'])}\n")
-    fh.write(f"    static let password = {json.dumps(os.environ['EDGEEVER_SCREENSHOT_PASSWORD'])}\n")
-    fh.write("}\n")
-PY
 cat > "$WORK_DIR/apps/ios/Tests/EdgeEverStoreScreenshotsUITests/StoreScreenshotsUITests.swift" <<'SWIFT'
 import XCTest
 
@@ -101,15 +84,15 @@ final class StoreScreenshotsUITests: XCTestCase {
         let urlField = app.textFields.element(boundBy: 0)
         XCTAssertTrue(urlField.waitForExistence(timeout: 10))
         urlField.tap()
-        urlField.typeText(ScreenshotCredentials.instanceURL)
+        urlField.typeText("https://demo.edgeever.org")
 
         let userField = app.textFields.element(boundBy: 1)
         userField.tap()
-        userField.typeText(ScreenshotCredentials.username)
+        userField.typeText("ee-demo")
 
         let passField = app.secureTextFields.firstMatch
         passField.tap()
-        passField.typeText(ScreenshotCredentials.password)
+        passField.typeText("demo#dZ6Q29Zjfor%")
 
         let titleHeader = app.staticTexts["EdgeEver"].firstMatch
         if titleHeader.exists {

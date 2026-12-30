@@ -1,7 +1,6 @@
 import {
   DeleteMemosSchema,
   DuplicateMemoSchema,
-  LEGACY_TABLE_HYDRATION_LIMIT,
   MemoCreateSchema,
   MergeMemosSchema,
   MemoUpdateSchema,
@@ -76,7 +75,6 @@ type MemoRouteDependencies = {
     workspaceId: string,
     memoId: string,
     includeDeleted?: boolean,
-    options?: { compactTable?: boolean; maxTableRows?: number },
   ) => Promise<MemoDetail | null>;
   listMemoRevisions: (
     database: DatabaseAdapter,
@@ -290,13 +288,11 @@ export const registerMemoRoutes = (
     const denied = requireScopes(context, "read:memos");
     if (denied) return denied;
 
-    const compactTable = context.req.query("compactTable") === "1" || context.req.query("tableRecords") === "1";
     const memo = await dependencies.getMemoDetail(
       context.env.storage.db,
       getWorkspaceId(context),
       context.req.param("id"),
       context.req.query("includeDeleted") === "1",
-      { compactTable, maxTableRows: LEGACY_TABLE_HYDRATION_LIMIT },
     );
     if (memo) {
       try {

@@ -13,6 +13,7 @@ export const RELEASE_WORKFLOWS = {
   storeDelivery: "store-delivery.yml",
   extension: "extension-store.yml",
   docker: "docker-image.yml",
+  demo: "deploy-demo.yml",
   timings: "release-timings.yml",
 };
 

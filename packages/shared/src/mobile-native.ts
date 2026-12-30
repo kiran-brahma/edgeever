@@ -25,7 +25,6 @@ export * from "./pdf-attachment";
 export * from "./poster";
 export * from "./public-demo";
 export * from "./resource-links";
-export * from "./resource-timestamps";
 export * from "./resource-media";
 export * from "./schemas";
 export * from "./search-segmentation";

@@ -465,30 +465,15 @@ struct StructuredTableCompactListView: View {
     let onToggleCheckbox: (StructuredTableRecord, StructuredTableField) -> Void
 
     @State private var collapsedGroups: Set<String> = []
-    @State private var rowLimit = 100
 
     private var groupBg: Color { Color(light: 0xF1F5F9, dark: 0x1A2230) }
-
-    private var slicedSections: [(section: StructuredTableRecordSection, visibleRecords: [StructuredTableRecord])] {
-        guard let sections, !sections.isEmpty else { return [] }
-        var remaining = rowLimit
-        var out: [(section: StructuredTableRecordSection, visibleRecords: [StructuredTableRecord])] = []
-        for section in sections {
-            guard remaining > 0 else { break }
-            let slice = Array(section.records.prefix(remaining))
-            remaining -= slice.count
-            out.append((section: section, visibleRecords: slice))
-        }
-        return out
-    }
 
     var body: some View {
         if let layout = document.compactListFields(for: view) {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    if !slicedSections.isEmpty {
-                        ForEach(slicedSections, id: \.section.id) { entry in
-                            let section = entry.section
+                    if let sections, !sections.isEmpty {
+                        ForEach(sections) { section in
                             let isCollapsed = collapsedGroups.contains(section.id)
                             Button {
                                 if isCollapsed { collapsedGroups.remove(section.id) }
@@ -522,36 +507,15 @@ struct StructuredTableCompactListView: View {
                             .buttonStyle(.plain)
 
                             if !isCollapsed {
-                                ForEach(entry.visibleRecords) { record in
+                                ForEach(section.records) { record in
                                     compactRow(record: record, layout: layout)
                                 }
                             }
                         }
                     } else {
-                        ForEach(Array(records.prefix(rowLimit))) { record in
+                        ForEach(records) { record in
                             compactRow(record: record, layout: layout)
                         }
-                    }
-                    if records.count > rowLimit {
-                        let remaining = records.count - rowLimit
-                        Button {
-                            rowLimit += 100
-                        } label: {
-                            Text(env.preferences.t(
-                                "显示更多（剩余 \(remaining) 条）",
-                                en: "Show more (\(remaining) remaining)",
-                                pl: "Pokaż więcej (pozostało \(remaining))"
-                            ))
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(AppTheme.title)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(AppTheme.searchFill)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.bottom, 88)

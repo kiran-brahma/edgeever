@@ -315,7 +315,6 @@ describe("table view UI contracts", () => {
     "../components/TableExpressionEditor.tsx",
     "../components/TableHistoryDialog.tsx",
     "../components/TableHeaderMoreMenu.tsx",
-    "../components/TableImportCsvDialog.tsx",
   ];
 
   test("none of the card/view components use native HTML title attributes", () => {
@@ -372,7 +371,6 @@ describe("table view UI contracts", () => {
     expect(moreMenu).not.toContain("Zap");
     expect(moreMenu).toContain("structuredTable.exportCsv");
     expect(moreMenu).toContain("structuredTable.exportXlsx");
-    expect(moreMenu).toContain("structuredTable.importCsv");
     expect(automationButton).toContain("Workflow");
     expect(automationButton).toContain('{t("calculations.automation")}');
     expect(automationButton).toContain('size="sm"');

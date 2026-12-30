@@ -268,7 +268,6 @@ export const syncStagedResources = async (memoIdMappings: Map<string, string>) =
         filename: item.name,
         mimeType: item.type,
         byteSize: item.size,
-        sourceModifiedAt: item.sourceModifiedAt ?? null,
         uploadId: activeSession?.uploadId,
         resourceId: activeSession?.resourceId,
         recoverCompleted: true,

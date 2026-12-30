@@ -107,7 +107,6 @@ type EditorPaneCanvasProps = {
   onMarkdownSourceReady: () => void;
   markdownAiMenu: MarkdownAiMenuPosition;
   onRequestSelectionAi: (mode: "explain" | "translate" | "ask") => void;
-  onCopySelectedMarkdown: () => void;
   onEditorClickCapture: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onEditorMouseOver: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onEditorMouseOut: (event: ReactMouseEvent<HTMLDivElement>) => void;
@@ -175,7 +174,6 @@ export const EditorPaneCanvas = ({
   onMarkdownSourceReady,
   markdownAiMenu,
   onRequestSelectionAi,
-  onCopySelectedMarkdown,
   onEditorClickCapture,
   onEditorMouseOver,
   onEditorMouseOut,
@@ -383,7 +381,6 @@ export const EditorPaneCanvas = ({
                       onExplain={() => onRequestSelectionAi("explain")}
                       onTranslate={() => onRequestSelectionAi("translate")}
                       onAsk={() => onRequestSelectionAi("ask")}
-                      onCopyMarkdown={onCopySelectedMarkdown}
                     />
                   </div>
                 ) : null}
@@ -405,7 +402,6 @@ export const EditorPaneCanvas = ({
                     onExplain={() => onRequestSelectionAi("explain")}
                     onTranslate={() => onRequestSelectionAi("translate")}
                     onAsk={() => onRequestSelectionAi("ask")}
-                    onCopyMarkdown={onCopySelectedMarkdown}
                   />
                 </BubbleMenu>
                 {showMagazineCover || showChapterNavigation ? (

@@ -51,9 +51,9 @@ notes,notebook,self-hosted,markdown,writing,knowledge,Cloudflare,open source,syn
 
 ## App Review information
 
-- Review instance URL: (configure private App Review HTTPS URL in App Store Connect — never commit live credentials to the public repo)
-- Username: (configure in App Store Connect)
-- Password: (configure in App Store Connect)
+- Demo instance URL: https://demo.edgeever.org
+- Username: ee-demo
+- Password: demo#dZ6Q29Zjfor%
 - Contact first name: Shihao
 - Contact last name: Ma
 - Contact phone: +86 185 3927 0558
@@ -61,16 +61,26 @@ notes,notebook,self-hosted,markdown,writing,knowledge,Cloudflare,open source,syn
 
 ### Review notes
 
-Enter the private App Review self-hosted HTTPS instance URL, username, and password directly in App Store Connect (do not commit live review credentials to the public repository).
+APP REVIEW LOGIN — paste these values into the sign-in form.
+
+Demo Instance URL (type this exact HTTPS URL into Instance URL; do not type "demo"):
+https://demo.edgeever.org
+
+Username: ee-demo
+Password: demo#dZ6Q29Zjfor%
 
 How to sign in:
 1. Launch EdgeEver.
-2. Choose "Connect to Self-Hosted Instance" and enter the private HTTPS review instance URL provided in App Store Connect.
-3. Enter the review username and password provided in App Store Connect.
+2. In Instance URL, enter https://demo.edgeever.org
+3. Enter the username and password above.
 4. Tap Sign in. You should land in a notes workspace with sample content.
 
-EdgeEver supports both Official Hosted Cloud (30-day free trial via Google / Apple ID / GitHub) and open-source self-hosted instances on Cloudflare or Docker. The private review instance is dedicated to App Review.
+Do not enter "demo" alone, and do not use any example.com placeholder.
 
-HTTPS is required for remote instances. HTTP is only for local/LAN self-hosting and shows an explicit warning.
+EdgeEver is a self-hosted personal knowledge base. Users connect the app to their own instance URL; there is no shared SaaS backend. The public demo is for App Review and resets daily around 03:00 China Standard Time (19:00 UTC). Please do not store private data there.
+
+HTTPS is required for the public demo. HTTP is only for local/LAN self-hosting and shows an explicit warning.
+
+The app does not create accounts. Production accounts are created and controlled by the administrator of the self-hosted EdgeEver instance. Notes, attachments, credentials, and sync traffic travel directly between the device and the instance selected by the user; the app developer operates no relay or centralized storage service. Account and server-side data deletion is handled by that instance administrator. Users can sign out to remove the local session and can remove local app data through iOS Settings.
 
 The app uses only standard encryption supplied by the operating system and HTTPS libraries and does not implement proprietary or non-standard cryptography.
